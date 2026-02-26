@@ -1,0 +1,312 @@
+# Constellation Game Plugin for Stellarium
+
+Interactive two-player graph game on IAU constellations: move tokens across
+adjacent constellations while navigating game-theoretic winning/losing positions.
+Uses [uvg-solver](https://github.com/akinshchikov/uvg-solver) as the game engine.
+
+## Overview
+
+**Vertices:** 88 IAU constellations (3-letter abbreviations)  
+**Edges:** Adjacency by shared IAU boundary segment  
+**Gameplay:**
+
+- Choose a starting constellation
+- Players alternate moving to unvisited adjacent constellations
+- Optional target constellation: move into it to win immediately
+- Blocked constellations: unplayable vertices
+- No legal moves → current player loses
+
+## Key Controls
+
+### Global
+
+| Key | Action |
+| --- | --- |
+| **Alt+G** | Toggle game overlay on/off |
+| **Alt+Shift+R** | Start a random game |
+| **Alt+Shift+C** | Enter custom game setup mode |
+| **Alt+Shift+L** | Toggle graph type (point ↔ line adjacency) — restarts game |
+| **Alt+F** | Toggle target mode on/off — restarts game |
+
+### During Play
+
+| Key | Action |
+| --- | --- |
+| **Click** | Move to an adjacent constellation |
+| **X** | Make best-evaluation random move (uniform among tied-best moves) |
+| **Y** | Make completely random legal move |
+| **U** | Double node budget |
+| **Shift+U** | Halve node budget |
+| **Alt+F** | Toggle target mode on/off — restarts game |
+| **Alt+Z** | Undo last move |
+
+### Custom Game Setup (Alt+Shift+C)
+
+| Key | Action |
+| --- | --- |
+| **Click** | Pick start → (pick target if enabled) → toggle blocked constellations |
+| **Enter** | Skip target (when target enabled) / confirm and start game |
+| **Esc** | Cancel setup |
+
+### Solver
+
+The solver uses a **node budget** for iterative-deepening minimax, matching
+[uvg-solver](https://github.com/akinshchikov/uvg-solver)'s `SearchParams{.node_limit_ = N}`.
+Default: **1024 nodes**.
+
+Press **U** to double the node budget, or **Shift+U** to halve it. The search deepens iteratively until the
+node budget is exhausted; all moves are classified as winning or losing, with
+game-theoretic distance when resolved.
+
+### Graph Types
+
+Two constellation adjacency graphs are available:
+
+- **Point-adjacency** (default): constellations sharing any boundary point are adjacent — more edges, denser graph.
+- **Line-adjacency**: constellations sharing a boundary segment (line) are adjacent — fewer edges, sparser graph.
+
+Press **Alt+Shift+L** to switch. The game restarts with the new graph.
+
+### Target Constellation
+
+When **target** is enabled (**Alt+F** to toggle), games include a target constellation:
+reaching it wins immediately. When off, the only win condition is forcing the
+opponent into a position with no legal moves.
+Pressing **Alt+F** during normal play/idle toggles the setting and immediately
+starts a new random game (same UX as **Alt+Shift+L**).
+
+Random games pick the target automatically (with distance ≥ 3 from start).
+In custom setup, the target step is skipped when the setting is off.
+
+## Project Structure
+
+```text
+stellarium-uvg-plugin/
+├── CMakeLists.txt                  # In-tree Stellarium plugin build
+├── README.md
+├── data/
+│   ├── iau_constellations_88_point.uvg  # Point-adjacency graph (default)
+│   └── iau_constellations_88_line.uvg   # Line-adjacency graph
+├── extern/
+│   └── uvg-solver/                 # Game engine (git submodule, C++23)
+├── src/                            # In-tree plugin sources (static build)
+│   ├── ConstellationGameModule.hpp
+│   ├── ConstellationGameModule.cpp
+│   ├── ConstellationGameModule_view.cpp
+│   ├── ConstellationGameModule_input.cpp
+│   ├── ConstellationGameModule_render.cpp
+│   ├── GameStateModel.hpp
+│   └── GameStateModel.cpp
+└── .gitmodules
+```
+
+### Dependency: uvg-solver
+
+Included as a git submodule at `extern/uvg-solver`:
+
+- Provides `uvg::Graph`, `uvg::GameState`, `uvg::analyze_position()`
+- Built as static library (`libuvg.a`)
+- C++23, CMake 3.22+
+
+## Building
+
+Stellarium plugins must be built **inside the Stellarium source tree** — they are
+statically linked into the Stellarium binary.  There is no stable external SDK, so
+a pre-built `.so` from one Stellarium build will crash when loaded by a different one.
+
+### Automated Quick Start (Minimum Actions)
+
+One command to clone (if needed), register the plugin, configure/build Stellarium,
+prepare an isolated profile, and launch:
+
+```bash
+./scripts/stellarium-dev.sh all
+```
+
+Useful variants:
+
+```bash
+# Set everything up but do not launch the GUI
+./scripts/stellarium-dev.sh all --no-run
+
+# Smoke-test launch for 20 seconds
+./scripts/stellarium-dev.sh all --timeout 20
+
+# Use an existing local Stellarium checkout (including a submodule checkout)
+./scripts/stellarium-dev.sh all --stellarium-dir "$PWD/extern/stellarium"
+```
+
+The script patches Stellarium plugin registration safely (only if needed) and uses an
+isolated profile by default (`/tmp/stellarium-home`) so your real
+`~/.stellarium` is untouched.
+
+`scripts/stellarium-dev.sh` is currently a Linux-first helper (bash + GNU tools,
+X11/desktop launch assumptions). On macOS/Windows, use the manual build steps
+below (or WSL on Windows).
+
+Git submodule checkouts for Stellarium are supported via `--stellarium-dir`, but
+Stellarium is not supported as a normal CMake subproject (`add_subdirectory`).
+
+### Prerequisites
+
+| Dependency | Version |
+| --- | --- |
+| CMake | 3.22+ |
+| GCC / Clang | 13+ / 17+ |
+| Qt 5 | Core, Gui, Widgets, OpenGL, Charts, Script, … (see Stellarium docs) |
+| Stellarium source | Same version as the target Stellarium binary |
+
+Ubuntu 24.04 one-liner for all Stellarium build deps:
+
+```bash
+sudo apt install build-essential cmake git \
+  qtbase5-dev qtbase5-private-dev libqt5svg5-dev libqt5opengl5-dev \
+  libqt5charts5-dev qtscript5-dev qttools5-dev \
+  libgps-dev zlib1g-dev
+```
+
+### Manual Build (Advanced)
+
+Prefer the automated script above. Use the steps below only if you need manual
+control over patching/configure/build.
+
+- **Step 1:** Clone Stellarium source (matching your target version).
+
+Verified on the latest release at the time of writing: **Stellarium `v25.4`**
+(released **2025-12-29**).
+
+```bash
+STELLARIUM_VERSION=v25.4   # update if a newer release is available
+git clone --depth 1 --branch "$STELLARIUM_VERSION" \
+  --recurse-submodules --shallow-submodules \
+  https://github.com/Stellarium/stellarium.git /tmp/stellarium-src
+```
+
+- **Step 2:** Clone this plugin into the source tree:
+
+```bash
+cd /tmp/stellarium-src/plugins
+git clone --recursive https://github.com/akinshchikov/stellarium-uvg-plugin.git ConstellationGame
+```
+
+- **Step 3:** Register the plugin (two one-line patches):
+
+```bash
+cd /tmp/stellarium-src
+
+# Add to plugin list (CMakeLists.txt, after the "demo plugins" section)
+sed -i '/^ADD_PLUGIN(SimpleDrawLine 0)/a ADD_PLUGIN(ConstellationGame 1)' CMakeLists.txt
+
+# Add Q_IMPORT_PLUGIN (StelApp.cpp, next to the other plugins)
+sed -i '/#ifdef USE_STATIC_PLUGIN_VTS/{
+N
+N
+a\
+\n#ifdef USE_STATIC_PLUGIN_CONSTELLATIONGAME\nQ_IMPORT_PLUGIN(ConstellationGameStelPluginInterface)\n#endif
+}' src/core/StelApp.cpp
+```
+
+- **Step 4:** Configure Stellarium (with only the game plugin enabled):
+
+```bash
+cd /tmp/stellarium-src
+cmake -S . -B build \
+  -DENABLE_SHOWMYSKY=OFF \
+  -DENABLE_XLSX=OFF \
+  -DUSE_PLUGIN_CONSTELLATIONGAME=ON \
+  -DUSE_PLUGIN_ANGLEMEASURE=OFF -DUSE_PLUGIN_ARCHAEOLINES=OFF \
+  -DUSE_PLUGIN_CALENDARS=OFF -DUSE_PLUGIN_EQUATIONOFTIME=OFF \
+  -DUSE_PLUGIN_EXOPLANETS=OFF -DUSE_PLUGIN_LENSDISTORTIONESTIMATOR=OFF \
+  -DUSE_PLUGIN_METEORSHOWERS=OFF -DUSE_PLUGIN_MOSAICCAMERA=OFF \
+  -DUSE_PLUGIN_NAVSTARS=OFF -DUSE_PLUGIN_NOVAE=OFF \
+  -DUSE_PLUGIN_NEBULATEXTURES=OFF \
+  -DUSE_PLUGIN_OBSERVABILITY=OFF -DUSE_PLUGIN_OCULARS=OFF \
+  -DUSE_PLUGIN_ONLINEQUERIES=OFF -DUSE_PLUGIN_POINTERCOORDINATES=OFF \
+  -DUSE_PLUGIN_PULSARS=OFF -DUSE_PLUGIN_QUASARS=OFF \
+  -DUSE_PLUGIN_REMOTECONTROL=OFF -DUSE_PLUGIN_REMOTESYNC=OFF \
+  -DUSE_PLUGIN_SATELLITES=OFF -DUSE_PLUGIN_SCENERY3D=OFF \
+  -DUSE_PLUGIN_SKYCULTUREMAKER=OFF \
+  -DUSE_PLUGIN_SOLARSYSTEMEDITOR=OFF -DUSE_PLUGIN_SUPERNOVAE=OFF \
+  -DUSE_PLUGIN_TELESCOPECONTROL=OFF -DUSE_PLUGIN_TEXTUSERINTERFACE=OFF \
+  -DUSE_PLUGIN_VTS=OFF \
+  -DUSE_PLUGIN_HELLOSTELMODULE=OFF -DUSE_PLUGIN_SIMPLEDRAWLINE=OFF
+```
+
+- **Step 5:** Build the plugin only (fast validation):
+
+```bash
+cmake --build /tmp/stellarium-src/build --target ConstellationGame-static -j$(nproc)
+```
+
+- **Step 6:** Build Stellarium:
+
+```bash
+cmake --build /tmp/stellarium-src/build --target stellarium -j$(nproc)
+```
+
+- **Step 7:** Install data and run:
+
+```bash
+mkdir -p ~/.stellarium/modules/ConstellationGame/data
+cp /tmp/stellarium-src/plugins/ConstellationGame/data/*.uvg \
+   ~/.stellarium/modules/ConstellationGame/data/
+
+# Enable plugin on startup (if config already exists)
+grep -q 'ConstellationGame' ~/.stellarium/config.ini 2>/dev/null || \
+  sed -i '/\[plugins_load_at_startup\]/a ConstellationGame = true' ~/.stellarium/config.ini
+
+# Run the custom-built Stellarium
+/tmp/stellarium-src/build/src/stellarium
+```
+
+### clang-format Checks (Source Files)
+
+Check formatting of all plugin C++ source/header files (no changes written).
+This uses `clang-format` (LLVM/Clang tooling), not the `clang` compiler:
+
+```bash
+find src -type f \( -name '*.cpp' -o -name '*.hpp' \) -print0 | xargs -0 clang-format --dry-run --Werror
+```
+
+Optional auto-fix:
+
+```bash
+find src -type f \( -name '*.cpp' -o -name '*.hpp' \) -print0 | xargs -0 clang-format -i
+```
+
+## How It Works (In-tree Build)
+
+The plugin's `CMakeLists.txt` requires being built from inside Stellarium's
+source tree (it checks for `TARGET AllStaticPlugins` and errors otherwise).
+
+- **In-tree:** builds a static library (`libConstellationGame.a`) and registers
+  itself with the `AllStaticPlugins` target via `-DQT_STATICPLUGIN`. This is
+  the same mechanism every official Stellarium plugin uses.
+
+## File Format: UVG1 Constellation Graph
+
+```text
+UVG1
+v And
+v Ant
+v Aps
+...
+e And Cas
+e And Per
+e Ant Hya
+...
+```
+
+- Vertices: IAU 3-letter abbreviations
+- Edges: Undirected adjacency (shared boundary)
+- Parsed by `uvg::load_graph_from_uvg1_file()`
+
+## License
+
+GPL-2.0-or-later (Stellarium plugin) · Apache-2.0 (uvg-solver)
+
+## References
+
+- [Stellarium](https://stellarium.org/)
+- [uvg-solver](https://github.com/akinshchikov/uvg-solver)
+- [Undirected Vertex Geography](https://en.wikipedia.org/wiki/Geography_(game))

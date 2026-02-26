@@ -1,0 +1,352 @@
+UVG1
+v And
+v Ant
+v Aps
+v Aql
+v Aqr
+v Ara
+v Ari
+v Aur
+v Boo
+v Cae
+v Cam
+v Cap
+v Car
+v Cas
+v Cen
+v Cep
+v Cet
+v Cha
+v Cir
+v CMa
+v CMi
+v Cnc
+v Col
+v Com
+v CrA
+v CrB
+v Crt
+v Cru
+v Crv
+v CVn
+v Cyg
+v Del
+v Dor
+v Dra
+v Equ
+v Eri
+v For
+v Gem
+v Gru
+v Her
+v Hor
+v Hya
+v Hyi
+v Ind
+v Lac
+v Leo
+v Lep
+v Lib
+v LMi
+v Lup
+v Lyn
+v Lyr
+v Men
+v Mic
+v Mon
+v Mus
+v Nor
+v Oct
+v Oph
+v Ori
+v Pav
+v Peg
+v Per
+v Phe
+v Pic
+v PsA
+v Psc
+v Pup
+v Pyx
+v Ret
+v Scl
+v Sco
+v Sct
+v Ser
+v Sex
+v Sge
+v Sgr
+v Tau
+v Tel
+v TrA
+v Tri
+v Tuc
+v UMa
+v UMi
+v Vel
+v Vir
+v Vol
+v Vul
+e And Cas
+e And Lac
+e And Peg
+e And Per
+e And Psc
+e And Tri
+e Ant Cen
+e Ant Hya
+e Ant Pyx
+e Ant Vel
+e Aps Ara
+e Aps Cha
+e Aps Cir
+e Aps Mus
+e Aps Oct
+e Aps Pav
+e Aps TrA
+e Aql Aqr
+e Aql Cap
+e Aql Del
+e Aql Her
+e Aql Oph
+e Aql Sct
+e Aql Ser
+e Aql Sge
+e Aql Sgr
+e Aqr Cap
+e Aqr Cet
+e Aqr Del
+e Aqr Equ
+e Aqr Peg
+e Aqr PsA
+e Aqr Psc
+e Aqr Scl
+e Ara CrA
+e Ara Nor
+e Ara Pav
+e Ara Sco
+e Ara Tel
+e Ara TrA
+e Ari Cet
+e Ari Per
+e Ari Psc
+e Ari Tau
+e Ari Tri
+e Aur Cam
+e Aur Gem
+e Aur Lyn
+e Aur Per
+e Aur Tau
+e Boo CVn
+e Boo Com
+e Boo CrB
+e Boo Dra
+e Boo Her
+e Boo Ser
+e Boo UMa
+e Boo Vir
+e Cae Col
+e Cae Dor
+e Cae Eri
+e Cae Hor
+e Cae Lep
+e Cae Pic
+e Cam Cas
+e Cam Cep
+e Cam Dra
+e Cam Lyn
+e Cam Per
+e Cam UMa
+e Cam UMi
+e Cap Mic
+e Cap PsA
+e Cap Sgr
+e Car Cen
+e Car Cha
+e Car Mus
+e Car Pic
+e Car Pup
+e Car Vel
+e Car Vol
+e Cas Cep
+e Cas Lac
+e Cas Per
+e Cen Cir
+e Cen Cru
+e Cen Hya
+e Cen Lib
+e Cen Lup
+e Cen Mus
+e Cen Vel
+e Cep Cyg
+e Cep Dra
+e Cep Lac
+e Cep UMi
+e Cet Eri
+e Cet For
+e Cet Psc
+e Cet Scl
+e Cet Tau
+e Cha Men
+e Cha Mus
+e Cha Oct
+e Cha Vol
+e Cir Lup
+e Cir Mus
+e Cir Nor
+e Cir TrA
+e CMa Col
+e CMa Lep
+e CMa Mon
+e CMa Pup
+e CMi Cnc
+e CMi Gem
+e CMi Hya
+e CMi Mon
+e Cnc Gem
+e Cnc Hya
+e Cnc LMi
+e Cnc Leo
+e Cnc Lyn
+e Col Lep
+e Col Pic
+e Col Pup
+e Com CVn
+e Com Leo
+e Com UMa
+e Com Vir
+e CrA Sco
+e CrA Sgr
+e CrA Tel
+e CrB Her
+e CrB Ser
+e Crt Crv
+e Crt Hya
+e Crt Leo
+e Crt Sex
+e Crt Vir
+e Cru Mus
+e Crv Hya
+e Crv Vir
+e CVn UMa
+e Cyg Dra
+e Cyg Lac
+e Cyg Lyr
+e Cyg Peg
+e Cyg Vul
+e Del Equ
+e Del Peg
+e Del Sge
+e Del Vul
+e Dor Hor
+e Dor Hyi
+e Dor Men
+e Dor Pic
+e Dor Ret
+e Dor Vol
+e Dra Her
+e Dra Lyr
+e Dra UMa
+e Dra UMi
+e Equ Peg
+e Eri For
+e Eri Hor
+e Eri Hyi
+e Eri Lep
+e Eri Ori
+e Eri Phe
+e Eri Tau
+e Eri Tuc
+e For Phe
+e For Scl
+e Gem Lyn
+e Gem Mon
+e Gem Ori
+e Gem Tau
+e Gru Ind
+e Gru Mic
+e Gru Phe
+e Gru PsA
+e Gru Scl
+e Gru Tuc
+e Her Lyr
+e Her Oph
+e Her Ser
+e Her Sge
+e Her Vul
+e Hor Hyi
+e Hor Ret
+e Hya Leo
+e Hya Lib
+e Hya Lup
+e Hya Mon
+e Hya Pup
+e Hya Pyx
+e Hya Sex
+e Hya Vir
+e Hyi Men
+e Hyi Oct
+e Hyi Phe
+e Hyi Ret
+e Hyi Tuc
+e Ind Mic
+e Ind Oct
+e Ind Pav
+e Ind Sgr
+e Ind Tel
+e Ind Tuc
+e Lac Peg
+e Leo LMi
+e Leo Lyn
+e Leo Sex
+e Leo UMa
+e Leo Vir
+e Lep Mon
+e Lep Ori
+e Lib Lup
+e Lib Oph
+e Lib Sco
+e Lib Ser
+e Lib Vir
+e LMi Lyn
+e LMi UMa
+e Lup Nor
+e Lup Sco
+e Lyn UMa
+e Lyr Vul
+e Men Oct
+e Men Vol
+e Mic PsA
+e Mic Sgr
+e Mic Tel
+e Mon Ori
+e Mon Pup
+e Nor Sco
+e Nor TrA
+e Oct Pav
+e Oct Tuc
+e Oph Sco
+e Oph Ser
+e Oph Sgr
+e Ori Tau
+e Pav Tel
+e Peg Psc
+e Peg Vul
+e Per Tau
+e Per Tri
+e Phe Scl
+e Phe Tuc
+e Pic Pup
+e Pic Vol
+e PsA Scl
+e Psc Tri
+e Pup Pyx
+e Pup Vel
+e Pyx Vel
+e Sco Sgr
+e Sct Ser
+e Sct Sgr
+e Ser Sgr
+e Ser Vir
+e Sge Vul
+e Sgr Tel

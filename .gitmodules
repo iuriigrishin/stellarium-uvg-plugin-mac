@@ -1,0 +1,3 @@
+[submodule "extern/uvg-solver"]
+	path = extern/uvg-solver
+	url = https://github.com/akinshchikov/uvg-solver.git
