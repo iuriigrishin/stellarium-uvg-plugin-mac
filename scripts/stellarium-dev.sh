@@ -8,12 +8,15 @@ DEFAULT_STELLARIUM_VERSION="v25.4"
 DEFAULT_STELLARIUM_DIR="/tmp/stellarium-src"
 DEFAULT_PROFILE_DIR="/tmp/stellarium-home"
 
+OS_NAME="$(uname -s)"
+
 COMMAND="all"
 STELLARIUM_VERSION="${DEFAULT_STELLARIUM_VERSION}"
 STELLARIUM_DIR="${DEFAULT_STELLARIUM_DIR}"
 BUILD_DIR=""
 PROFILE_DIR="${DEFAULT_PROFILE_DIR}"
-DISPLAY_NAME="${DISPLAY:-:1}"
+DISPLAY_NAME=""
+DISPLAY_SET_EXPLICITLY=0
 RUN_TIMEOUT_SECONDS=""
 JOBS=""
 COPY_PLUGIN=0
@@ -50,7 +53,7 @@ Options
   --profile-dir DIR      Isolated HOME for test runs (default: /tmp/stellarium-home)
   --version TAG          Stellarium git tag for clone (default: v25.4)
   --jobs N              Build parallelism (default: auto)
-  --display DISPLAY     DISPLAY for run command (default: current DISPLAY or :1)
+  --display DISPLAY     DISPLAY for run command (Linux/X11 only; default: current DISPLAY or :1)
   --timeout SEC         Timeout for 'run'/'all' (e.g. 20)
   --copy-plugin         Copy plugin sources into Stellarium instead of symlinking
   --no-run              With 'all', stop after build/profile prep
@@ -66,6 +69,56 @@ EOF
 
 require_cmd() {
   command -v "$1" >/dev/null 2>&1 || die "Required command not found: $1"
+}
+
+# Portable in-place line replacement: replaces the first line matching an
+# extended regex with a literal replacement line. Implemented with awk
+# (not sed -i) because GNU sed and BSD/macOS sed take incompatible -i syntax.
+replace_line() {
+  local file="$1" pattern="$2" replacement="$3"
+  local tmp
+  tmp="$(mktemp)"
+  awk -v pat="${pattern}" -v repl="${replacement}" '
+    $0 ~ pat && !done { print repl; done=1; next }
+    { print }
+  ' "${file}" > "${tmp}"
+  mv "${tmp}" "${file}"
+}
+
+# Portable in-place insertion: inserts a literal line immediately after the
+# first line matching an extended regex. Same rationale as replace_line.
+insert_after() {
+  local file="$1" pattern="$2" newline="$3"
+  local tmp
+  tmp="$(mktemp)"
+  awk -v pat="${pattern}" -v txt="${newline}" '
+    { print }
+    $0 ~ pat && !done { print txt; done=1 }
+  ' "${file}" > "${tmp}"
+  mv "${tmp}" "${file}"
+}
+
+# Portable timeout: macOS/BSD ships no `timeout` binary (it is GNU coreutils
+# only), so run the command in the background and kill it after N seconds.
+# Mirrors `timeout`'s exit code 124 on expiry.
+run_with_timeout() {
+  local secs="$1"
+  shift
+  local marker
+  marker="$(mktemp -u)"
+  "$@" &
+  local pid=$!
+  ( sleep "${secs}"; kill -TERM "${pid}" 2>/dev/null && : > "${marker}" ) &
+  local watcher=$!
+  local rc=0
+  wait "${pid}" 2>/dev/null || rc=$?
+  kill "${watcher}" 2>/dev/null
+  wait "${watcher}" 2>/dev/null
+  if [[ -e "${marker}" ]]; then
+    rm -f "${marker}"
+    return 124
+  fi
+  return "${rc}"
 }
 
 default_jobs() {
@@ -113,6 +166,7 @@ parse_args() {
       --display)
         [[ $# -ge 2 ]] || die "Missing value for --display"
         DISPLAY_NAME="$2"
+        DISPLAY_SET_EXPLICITLY=1
         shift 2
         ;;
       --timeout)
@@ -145,6 +199,15 @@ init_paths() {
   fi
   if [[ -z "${JOBS}" ]]; then
     JOBS="$(default_jobs)"
+  fi
+  if [[ "${DISPLAY_SET_EXPLICITLY}" -eq 0 ]]; then
+    # macOS/Cocoa Qt builds don't use X11, so leave DISPLAY unset there
+    # unless the user opts in (e.g. running under XQuartz).
+    if [[ "${OS_NAME}" == "Linux" ]]; then
+      DISPLAY_NAME="${DISPLAY:-:1}"
+    else
+      DISPLAY_NAME="${DISPLAY:-}"
+    fi
   fi
 }
 
@@ -242,7 +305,7 @@ ensure_add_plugin_cmake_entry() {
     die "Could not find SimpleDrawLine plugin anchor in ${file}"
   fi
   log "Patching Stellarium CMakeLists.txt to register ConstellationGame plugin"
-  sed -i '/^ADD_PLUGIN(SimpleDrawLine 0)/a ADD_PLUGIN(ConstellationGame 1)' "${file}"
+  insert_after "${file}" '^ADD_PLUGIN\\(SimpleDrawLine 0\\)$' 'ADD_PLUGIN(ConstellationGame 1)'
 }
 
 ensure_stelapp_import_block() {
@@ -299,6 +362,14 @@ configure_stellarium() {
     -DENABLE_XLSX=OFF
     -DUSE_PLUGIN_CONSTELLATIONGAME=ON
   )
+  if [[ "${OS_NAME}" == "Darwin" ]] && command -v brew >/dev/null 2>&1; then
+    local qt5_prefix
+    qt5_prefix="$(brew --prefix qt@5 2>/dev/null || true)"
+    if [[ -n "${qt5_prefix}" && -d "${qt5_prefix}" ]]; then
+      log "Using Homebrew Qt5 prefix: ${qt5_prefix}"
+      args+=(-DCMAKE_PREFIX_PATH="${qt5_prefix}")
+    fi
+  fi
   local disabled=(
     ANGLEMEASURE ARCHAEOLINES CALENDARS EQUATIONOFTIME EXOPLANETS
     LENSDISTORTIONESTIMATOR METEORSHOWERS MOSAICCAMERA NAVSTARS
@@ -341,12 +412,12 @@ enable_plugin_in_config() {
   fi
 
   if grep -Eq '^[[:space:]]*ConstellationGame[[:space:]]*=' "${cfg}"; then
-    sed -i -E 's/^[[:space:]]*ConstellationGame[[:space:]]*=.*/ConstellationGame                      = true/' "${cfg}"
+    replace_line "${cfg}" '^[[:space:]]*ConstellationGame[[:space:]]*=' 'ConstellationGame                      = true'
     return
   fi
 
   if grep -q '^\[plugins_load_at_startup\]' "${cfg}"; then
-    sed -i '/^\[plugins_load_at_startup\]/a ConstellationGame                      = true' "${cfg}"
+    insert_after "${cfg}" '^\\[plugins_load_at_startup\\]$' 'ConstellationGame                      = true'
   else
     printf '\n[plugins_load_at_startup]\nConstellationGame                      = true\n' >> "${cfg}"
   fi
@@ -359,12 +430,12 @@ ensure_ini_key() {
   local value="$4"
 
   if grep -Eq "^[[:space:]]*${key}[[:space:]]*=" "${cfg}"; then
-    sed -i -E "s/^[[:space:]]*${key}[[:space:]]*=.*/${key} = ${value}/" "${cfg}"
+    replace_line "${cfg}" "^[[:space:]]*${key}[[:space:]]*=" "${key} = ${value}"
     return
   fi
 
   if grep -q "^\\[${section}\\]" "${cfg}"; then
-    sed -i "/^\\[${section}\\]/a ${key} = ${value}" "${cfg}"
+    insert_after "${cfg}" "^\\\\[${section}\\\\]\$" "${key} = ${value}"
   else
     printf '\n[%s]\n%s = %s\n' "${section}" "${key}" "${value}" >> "${cfg}"
   fi
@@ -374,11 +445,22 @@ enable_constellation_view_defaults_in_config() {
   local cfg="$1"
   ensure_ini_key "${cfg}" "viewing" "flag_constellation_drawing" "false"
   ensure_ini_key "${cfg}" "viewing" "flag_constellation_boundaries" "true"
+  ensure_ini_key "${cfg}" "astro" "flag_stars" "false"
+}
+
+stellarium_user_dir() {
+  local home_root="$1"
+  if [[ "${OS_NAME}" == "Darwin" ]]; then
+    printf '%s/Library/Application Support/Stellarium' "${home_root}"
+  else
+    printf '%s/.stellarium' "${home_root}"
+  fi
 }
 
 prepare_profile() {
   local home_root="${PROFILE_DIR}"
-  local stel_home="${home_root}/.stellarium"
+  local stel_home
+  stel_home="$(stellarium_user_dir "${home_root}")"
   local data_dir="${stel_home}/modules/ConstellationGame/data"
   mkdir -p "${data_dir}" "${stel_home}/data" "${home_root}/.cache"
   cp "${REPO_ROOT}/data/"*.uvg "${data_dir}/"
@@ -392,16 +474,20 @@ run_stellarium() {
   [[ -x "${exe}" ]] || die "Stellarium binary not found: ${exe} (run configure/build first)"
 
   prepare_profile
-  log "Launching Stellarium with HOME=${PROFILE_DIR} DISPLAY=${DISPLAY_NAME}"
+  local -a env_args=("HOME=${PROFILE_DIR}")
+  if [[ -n "${DISPLAY_NAME}" ]]; then
+    env_args+=("DISPLAY=${DISPLAY_NAME}")
+  fi
+  log "Launching Stellarium with ${env_args[*]}"
   if [[ -n "${RUN_TIMEOUT_SECONDS}" ]]; then
     local rc=0
-    timeout "${RUN_TIMEOUT_SECONDS}s" env HOME="${PROFILE_DIR}" DISPLAY="${DISPLAY_NAME}" "${exe}" || rc=$?
+    run_with_timeout "${RUN_TIMEOUT_SECONDS}" env "${env_args[@]}" "${exe}" || rc=$?
     if [[ "${rc}" -ne 0 && "${rc}" -ne 124 ]]; then
       exit "${rc}"
     fi
     return 0
   fi
-  env HOME="${PROFILE_DIR}" DISPLAY="${DISPLAY_NAME}" "${exe}"
+  env "${env_args[@]}" "${exe}"
 }
 
 status() {

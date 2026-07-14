@@ -214,11 +214,11 @@ void ConstellationGameModule::makeMove(int idx) {
   if (gameModel_->isGameOver()) {
     phase_ = Phase::GameOver;
     if (gameModel_->reachedTarget())
-      statusMessage_ =
-          QString("Player %1 wins — reached target!").arg(currentPlayer_);
+      statusMessage_ = QString("%1 wins — reached target!")
+                            .arg(playerDisplayName(currentPlayer_));
     else
-      statusMessage_ =
-          QString("Player %1 wins — opponent trapped!").arg(currentPlayer_);
+      statusMessage_ = QString("%1 wins — opponent trapped!")
+                            .arg(playerDisplayName(currentPlayer_));
     qDebug() << "[ConstellationGame]" << statusMessage_;
   } else {
     currentPlayer_ = (currentPlayer_ == 1) ? 2 : 1;
@@ -255,6 +255,94 @@ void ConstellationGameModule::moveCameraTo(int idx) {
   }
 }
 
+// ---- Keyboard text entry (player names / typed moves) ------------------
+
+void ConstellationGameModule::beginTextEntry(TextEntryMode mode) {
+  textEntryMode_ = mode;
+  textEntryBuffer_.clear();
+  textEntryError_.clear();
+}
+
+void ConstellationGameModule::cancelTextEntry() {
+  textEntryMode_ = TextEntryMode::None;
+  textEntryBuffer_.clear();
+  textEntryError_.clear();
+}
+
+void ConstellationGameModule::submitTextEntry() {
+  switch (textEntryMode_) {
+  case TextEntryMode::Player1Name: {
+    const QString trimmed = textEntryBuffer_.trimmed();
+    if (!trimmed.isEmpty())
+      player1Name_ = trimmed;
+    textEntryBuffer_.clear();
+    textEntryMode_ = TextEntryMode::Player2Name;
+    break;
+  }
+  case TextEntryMode::Player2Name: {
+    const QString trimmed = textEntryBuffer_.trimmed();
+    if (!trimmed.isEmpty())
+      player2Name_ = trimmed;
+    textEntryBuffer_.clear();
+    textEntryMode_ = TextEntryMode::None;
+    qDebug() << "[ConstellationGame] Players:" << playerDisplayName(1) << "vs"
+             << playerDisplayName(2);
+    break;
+  }
+  case TextEntryMode::ManualMove: {
+    const QString typed = textEntryBuffer_.trimmed();
+    textEntryBuffer_.clear();
+    if (typed.isEmpty())
+      break;
+    if (!tryManualMove(typed))
+      textEntryError_ = QString("Not a legal move: %1").arg(typed);
+    else
+      textEntryError_.clear();
+    // Stays in ManualMove mode so the next move can be typed right away.
+    break;
+  }
+  case TextEntryMode::None:
+    break;
+  }
+}
+
+int ConstellationGameModule::lookupTypedConstellation(
+    const QString &raw) const {
+  if (!gameModel_)
+    return -1;
+  const QString t = raw.trimmed();
+  if (t.isEmpty())
+    return -1;
+  // Try as typed, then a couple of common case variants (IAU abbreviations
+  // are stored capitalized, e.g. "Ori", but typing is case-insensitive).
+  int idx = gameModel_->getConstellationIndex(t);
+  if (idx < 0)
+    idx = gameModel_->getConstellationIndex(t.left(1).toUpper() +
+                                            t.mid(1).toLower());
+  if (idx < 0)
+    idx = gameModel_->getConstellationIndex(t.toUpper());
+  return idx;
+}
+
+bool ConstellationGameModule::tryManualMove(const QString &rawName) {
+  if (!gameModel_ || phase_ != Phase::Playing)
+    return false;
+  int idx = lookupTypedConstellation(rawName);
+  if (idx < 0)
+    return false;
+  std::vector<int> legal = gameModel_->getLegalMoves();
+  if (std::find(legal.begin(), legal.end(), idx) == legal.end())
+    return false;
+  makeMove(idx); // already advances the camera via moveCameraTo()
+  return true;
+}
+
+QString ConstellationGameModule::playerDisplayName(int player) const {
+  if (player == 1)
+    return player1Name_.isEmpty() ? QString("Player 1") : player1Name_;
+  return player2Name_.isEmpty() ? QString("Player 2") : player2Name_;
+}
+
 // ---- Vertex classification ---------------------------------------------
 
 std::vector<ConstellationGameModule::VertexState>
@@ -285,7 +373,13 @@ ConstellationGameModule::classifyVertices() const {
       states[i] = VertexState::Current;
     } else if (legalSet.count(i)) {
       auto it = evalMap.find(i);
-      if (it != evalMap.end())
+      // The win/loss verdict is always exact (matching algorithm), but the
+      // node-budget-limited search doesn't always pin down the exact
+      // distance to the end. Only reveal WIN/LOSS once depth is resolved
+      // exactly — otherwise this reads as "we haven't finished counting
+      // yet", not a real move classification.
+      if (it != evalMap.end() && it->second->depth_to_end_ > 0 &&
+          it->second->is_depth_exact_)
         states[i] = it->second->is_winning_move_ ? VertexState::LegalWin
                                                  : VertexState::LegalLoss;
       else

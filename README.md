@@ -137,12 +137,16 @@ Useful variants:
 ```
 
 The script patches Stellarium plugin registration safely (only if needed) and uses an
-isolated profile by default (`/tmp/stellarium-home`) so your real
-`~/.stellarium` is untouched.
+isolated profile by default (`/tmp/stellarium-home`) so your real Stellarium user data
+(`~/.stellarium` on Linux, `~/Library/Application Support/Stellarium` on macOS) is
+untouched.
 
-`scripts/stellarium-dev.sh` is currently a Linux-first helper (bash + GNU tools,
-X11/desktop launch assumptions). On macOS/Windows, use the manual build steps
-below (or WSL on Windows).
+`scripts/stellarium-dev.sh` supports both **Linux** and **macOS** natively (pure bash +
+`awk`, no GNU-coreutils-only tools required, so it works with the BSD `sed`/`awk`/no-`timeout`
+toolchain that ships with macOS). It auto-detects a Homebrew Qt5 install
+(`brew --prefix qt@5`) and passes it to CMake via `-DCMAKE_PREFIX_PATH`, and it writes the
+isolated profile to the correct per-OS Stellarium user directory. On Windows, use WSL with
+the Linux instructions.
 
 Git submodule checkouts for Stellarium are supported via `--stellarium-dir`, but
 Stellarium is not supported as a normal CMake subproject (`add_subdirectory`).
@@ -165,10 +169,41 @@ sudo apt install build-essential cmake git \
   libgps-dev zlib1g-dev
 ```
 
+macOS (Homebrew) one-liner for all Stellarium build deps:
+
+```bash
+xcode-select --install   # if not already installed
+brew install cmake git gettext qt@5
+brew link gettext --force
+```
+
+`qt@5` is keg-only in Homebrew (not symlinked onto `PATH`), so either export it in your
+shell profile or let `scripts/stellarium-dev.sh configure`/`all` auto-detect it:
+
+```bash
+# Apple Silicon
+export PATH="$(brew --prefix qt@5)/bin:$PATH"
+# Intel
+export PATH="/usr/local/opt/qt@5/bin:$PATH"
+```
+
+Notes for Apple Silicon: QtWebEngine is unsupported/buggy on Qt 5.15.x for ARM — Stellarium's
+CMake script detects this automatically and builds without it, which does not affect this
+plugin.
+
 ### Manual Build (Advanced)
 
-Prefer the automated script above. Use the steps below only if you need manual
-control over patching/configure/build.
+Prefer the automated script above — it works on both Linux and macOS. Use the steps
+below only if you need manual control over patching/configure/build.
+
+The `sed -i` commands in Step 3 and Step 7 use GNU sed syntax and will fail as
+written on macOS (BSD sed requires `-i ''` and doesn't support GNU's multi-line
+`N;N;a\` idiom used for the `StelApp.cpp` patch at all). On macOS, either run
+`./scripts/stellarium-dev.sh register` to apply these two patches, or open
+`CMakeLists.txt` / `src/core/StelApp.cpp` / `config.ini` in a text editor and add
+the lines shown by hand. Step 5/6's `$(nproc)` should become `$(sysctl -n hw.ncpu)`,
+and Step 7's `~/.stellarium` should become
+`~/Library/Application\ Support/Stellarium`.
 
 - **Step 1:** Clone Stellarium source (matching your target version).
 

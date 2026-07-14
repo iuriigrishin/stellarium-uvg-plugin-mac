@@ -82,10 +82,14 @@ private:
   // Setup mode: picking start/target/blocked interactively
   enum class SetupStep { None, PickStart, PickTarget, PickBlocked, Ready };
 
+  // Keyboard text-entry mode: player renaming and typed (non-click) moves
+  enum class TextEntryMode { None, Player1Name, Player2Name, ManualMove };
+
   // Drawing helpers
   void configureView();
   void drawSkyOverlay(StelCore *core);
   void drawHUD(StelCore *core);
+  void drawControlsLegend(StelCore *core);
   void drawPath(StelCore *core, class StelPainter &painter,
                 const StelProjectorP &prj);
   void drawEdge(class StelPainter &painter, const Vec3d &from, const Vec3d &to);
@@ -100,6 +104,14 @@ private:
   void undoMove();
   void runAnalysis();
   void moveCameraTo(int constellation_index);
+
+  // Keyboard text entry: player names + typed moves
+  void beginTextEntry(TextEntryMode mode);
+  void cancelTextEntry();
+  void submitTextEntry();
+  bool tryManualMove(const QString &rawName);
+  int lookupTypedConstellation(const QString &raw) const;
+  QString playerDisplayName(int player) const;
 
   // Classify every constellation for coloring
   enum class VertexState {
@@ -156,6 +168,15 @@ private:
 
   // Move history (played path)
   std::vector<int> moveHistory_; // sequence of constellation indices visited
+
+  // Player display names (typed via Alt+Shift+N; empty = default "Player N")
+  QString player1Name_;
+  QString player2Name_;
+
+  // Keyboard text entry (player names / typed moves)
+  TextEntryMode textEntryMode_ = TextEntryMode::None;
+  QString textEntryBuffer_;
+  QString textEntryError_;
 
   // Fonts
   QFont fontLarge_;

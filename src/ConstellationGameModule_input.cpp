@@ -33,7 +33,10 @@ std::mt19937 &inputRng() {
 int ConstellationGameModule::pickAnyConstellation(double x, double y,
                                                   const StelProjectorP &prj) {
   int bestIdx = -1;
-  float bestDist = kPickThresholdPx;
+  // StelProjector coordinates are device pixels; scale the design-pixel
+  // threshold so click targets are the same physical size on HiDPI screens.
+  float bestDist =
+      kPickThresholdPx * static_cast<float>(prj->getDevicePixelsPerPixel());
   const int n = static_cast<int>(constellationPositions_.size());
   for (int i = 0; i < n; ++i) {
     const Vec3d &skyPos = constellationPositions_[i];
@@ -156,6 +159,63 @@ void ConstellationGameModule::handleMouseClicks(QMouseEvent *event) {
 void ConstellationGameModule::handleKeys(QKeyEvent *event) {
   if (!enabled_ || event->type() != QEvent::KeyPress) {
     event->setAccepted(false);
+    return;
+  }
+
+  // ---- Keyboard text entry (player names / typed moves) ----
+  // Takes priority over every other shortcut while active so typed letters
+  // (e.g. "x", "y", "u") land in the buffer instead of triggering hotkeys.
+  if (textEntryMode_ != TextEntryMode::None) {
+    if (event->key() == Qt::Key_Escape) {
+      cancelTextEntry();
+      event->setAccepted(true);
+      return;
+    }
+    if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter) {
+      submitTextEntry();
+      event->setAccepted(true);
+      return;
+    }
+    if (event->key() == Qt::Key_Backspace) {
+      if (!textEntryBuffer_.isEmpty())
+        textEntryBuffer_.chop(1);
+      event->setAccepted(true);
+      return;
+    }
+    const QString text = event->text();
+    if (!text.isEmpty() && text.at(0).isPrint() &&
+        !(event->modifiers() & (Qt::ControlModifier | Qt::AltModifier |
+                                Qt::MetaModifier))) {
+      if (textEntryBuffer_.size() < 24)
+        textEntryBuffer_ += text;
+      event->setAccepted(true);
+      return;
+    }
+    // Swallow anything else (e.g. bare modifier presses) while entry is open.
+    event->setAccepted(true);
+    return;
+  }
+
+  // Alt+Shift+N = start entering Player 1 / Player 2 names
+  if (event->key() == Qt::Key_N && (event->modifiers() & Qt::AltModifier) &&
+      (event->modifiers() & Qt::ShiftModifier) && setupStep_ == SetupStep::None) {
+    beginTextEntry(TextEntryMode::Player1Name);
+    qDebug() << "[ConstellationGame] Enter player names: type Player 1, "
+                "Enter, then Player 2.";
+    event->setAccepted(true);
+    return;
+  }
+
+  // Alt+Shift+M = start typing moves by constellation name instead of
+  // clicking; press again (or Esc while typing) to leave the mode.
+  if (event->key() == Qt::Key_M && (event->modifiers() & Qt::AltModifier) &&
+      (event->modifiers() & Qt::ShiftModifier) && setupStep_ == SetupStep::None) {
+    if (phase_ == Phase::Playing) {
+      beginTextEntry(TextEntryMode::ManualMove);
+      qDebug() << "[ConstellationGame] Manual move entry: type a "
+                  "constellation abbreviation, Enter to move.";
+    }
+    event->setAccepted(true);
     return;
   }
 
@@ -314,7 +374,8 @@ int ConstellationGameModule::pickConstellation(
     double x, double y, const StelProjectorP &prj,
     const std::vector<int> &candidates) {
   int bestIdx = -1;
-  float bestDist = kPickThresholdPx;
+  float bestDist =
+      kPickThresholdPx * static_cast<float>(prj->getDevicePixelsPerPixel());
   for (int idx : candidates) {
     if (idx < 0 || idx >= static_cast<int>(constellationPositions_.size()))
       continue;
