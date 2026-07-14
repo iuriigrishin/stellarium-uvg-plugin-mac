@@ -4,6 +4,57 @@ Interactive two-player graph game on IAU constellations: move tokens across
 adjacent constellations while navigating game-theoretic winning/losing positions.
 Uses [uvg-solver](https://github.com/akinshchikov/uvg-solver) as the game engine.
 
+## What's New in This Fork
+
+This fork adds full **macOS support** on top of upstream
+[`v0.1.0`](https://github.com/akinshchikov/stellarium-uvg-plugin/releases/tag/v0.1.0)
+(which was Linux-only) plus a round of HUD/UX polish:
+
+- **macOS build support** — `scripts/stellarium-dev.sh` now works natively on
+  macOS (previously Linux-only): no GNU-only tools (`sed -i`, `timeout`,
+  `nproc`), correct `~/Library/Application Support/Stellarium` user data
+  directory, and auto-detection of a Homebrew Qt5 install.
+- **Fixed HiDPI/Retina rendering** — the HUD and sky labels rendered at
+  roughly 2-3x the intended size (and overlapped) on Retina displays because
+  of a double device-pixel-ratio scaling bug; text is now correctly sized.
+- **Fixed a build break on newer Qt5** (Homebrew's `qt@5` 5.15.19) where
+  `QString::length()` returns `qsizetype` instead of `int`.
+- **Redesigned HUD** — smaller/legible text, per-player coloring of the
+  played path (on both the sky view and the HUD list) so it's always clear
+  who moved where, a dimmer background adjacency graph, and a dedicated
+  bottom-left controls legend so keybinding hints don't crowd the
+  game-state panel.
+- **Progressive move reveal** — a move's WIN/LOSS verdict is only shown once
+  the solver has resolved the *exact* distance to the end, instead of
+  immediately revealing "LOSS in 10+" for positions the search hasn't
+  finished counting.
+- **Player display names** (`Alt+Shift+N`) and **typed moves by
+  constellation name** (`Alt+Shift+M`) as alternatives to clicking.
+
+See `git log` for the full commit history.
+
+## Quick Start (macOS)
+
+```bash
+xcode-select --install                # if not already installed
+brew install cmake git gettext qt@5
+brew link gettext --force
+
+git clone --recursive https://github.com/akinshchikov/stellarium-uvg-plugin.git \
+  stellarium-uvg-plugin               # or your fork's URL
+cd stellarium-uvg-plugin
+./scripts/stellarium-dev.sh all
+```
+
+That's the whole install: the script clones a matching Stellarium source tree,
+registers the plugin, builds everything, and launches it in an isolated
+profile so any existing Stellarium setup on your machine is left untouched.
+The first run compiles all of Stellarium and takes a while; after that,
+`./scripts/stellarium-dev.sh run` starts instantly.
+
+See [Building](#building) below for Linux, manual build steps, and
+troubleshooting.
+
 ## Overview
 
 **Vertices:** 88 IAU constellations (3-letter abbreviations)  
